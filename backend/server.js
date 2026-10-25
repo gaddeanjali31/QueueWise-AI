@@ -45,7 +45,7 @@ const PORT = process.env.PORT || 5000;
 const startServer = async ({
   connect = connectDB,
   createExpiryJob = createAppointmentExpiryJob,
-  listen = (serverApp, port, callback) => serverApp.listen(port, callback),
+  listen = (serverApp, port, callback) => serverApp.listen(port, "0.0.0.0", callback),
   disconnect = () => mongoose.disconnect(),
 } = {}) => {
   await connect();
