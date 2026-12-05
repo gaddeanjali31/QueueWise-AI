@@ -40,6 +40,71 @@ const MISSED_NOTIFICATION_WINDOW_MS = MISSED_NOTIFICATION_WINDOW_HOURS * 60 * MI
 
 const toTime = (value) => new Date(value).getTime();
 
+const parseAppointmentDate = (value) => {
+  if (typeof value !== "string") {
+    return null;
+  }
+
+  const match =
+    /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3}))?)?(Z|[+-]\d{2}:\d{2})?$/.exec(
+      value
+    );
+
+  if (!match) {
+    return null;
+  }
+
+  const [, yearText, monthText, dayText, hourText, minuteText, secondText, , zone] = match;
+  const year = Number(yearText);
+  const month = Number(monthText);
+  const day = Number(dayText);
+  const hour = Number(hourText);
+  const minute = Number(minuteText);
+  const second = secondText === undefined ? 0 : Number(secondText);
+
+  if (month < 1 || month > 12 || hour > 23 || minute > 59 || second > 59) {
+    return null;
+  }
+
+  const leapYear = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  const daysInMonth = [31, leapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  if (day < 1 || day > daysInMonth[month - 1]) {
+    return null;
+  }
+
+  if (zone && zone !== "Z") {
+    const offsetHour = Number(zone.slice(1, 3));
+    const offsetMinute = Number(zone.slice(4, 6));
+    if (offsetHour > 23 || offsetMinute > 59) {
+      return null;
+    }
+  }
+
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return null;
+  }
+
+  if (
+    !zone &&
+    (date.getFullYear() !== year ||
+      date.getMonth() !== month - 1 ||
+      date.getDate() !== day ||
+      date.getHours() !== hour ||
+      date.getMinutes() !== minute ||
+      date.getSeconds() !== second)
+  ) {
+    return null;
+  }
+
+  return date;
+};
+
+const isAppointmentInPast = (appointmentDate, now = Date.now()) => {
+  const appointmentTime = toTime(appointmentDate);
+  return !Number.isFinite(appointmentTime) || appointmentTime < toTime(now);
+};
+
 // Beginning/end of the (server-local) calendar day containing dateValue.
 const getDayRange = (dateValue) => {
   const date = new Date(dateValue);
@@ -125,6 +190,8 @@ module.exports = {
   NO_CHECK_IN_GRACE_MS,
   MISSED_NOTIFICATION_WINDOW_HOURS,
   getDayRange,
+  parseAppointmentDate,
+  isAppointmentInPast,
   isCheckInOpen,
   isNoCheckInDeadlineReached,
   getExpiryCutoff,

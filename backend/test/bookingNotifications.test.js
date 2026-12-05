@@ -147,6 +147,44 @@ test("a successful booking notifies the patient with doctor, hospital, date, tim
   }
 });
 
+test("booking rejects past appointments and invalid dates, while allowing future slots", async (t) => {
+  const s = setupBooking(t);
+  const now = new Date(2026, 11, 5, 12, 0).getTime();
+  t.mock.method(Date, "now", () => now);
+  const app = await startApp();
+
+  const appointment = (year, month, day, hour, minute = 0) =>
+    new Date(year, month - 1, day, hour, minute);
+
+  try {
+    const cases = [
+      [appointment(2026, 12, 4, 17), 400],
+      [appointment(2026, 12, 5, 10), 400],
+      [appointment(2026, 12, 5, 17), 201],
+      [appointment(2026, 12, 6, 10), 201],
+    ];
+
+    for (const [date, expectedStatus] of cases) {
+      const res = await book(app, payload(DOC_A, date));
+      assert.equal(res.status, expectedStatus, date.toISOString());
+      if (expectedStatus === 400) {
+        assert.match(res.body.message, /must be in the future/);
+      }
+    }
+
+    const invalid = await book(app, {
+      hospital: HOSPITAL,
+      doctor: DOC_A,
+      appointmentDate: "not-a-valid-date-time",
+    });
+    assert.equal(invalid.status, 400);
+    assert.equal(invalid.body.message, "Invalid appointment date");
+    assert.equal(s.appointments.length, 2);
+  } finally {
+    app.close();
+  }
+});
+
 // ---------------------------------------------------------------------------
 // Doctor notification
 // ---------------------------------------------------------------------------

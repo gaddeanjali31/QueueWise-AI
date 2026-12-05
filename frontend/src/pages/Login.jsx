@@ -25,7 +25,7 @@ function Login() {
 
     try {
       const response = await fetch(
-        `${import.meta.env.VITE_API_URL}/api/auth/login`,
+        "/api/auth/login",
         {
           method: "POST",
           headers: {

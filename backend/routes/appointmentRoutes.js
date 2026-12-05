@@ -17,6 +17,8 @@ const { createNotification } = require("../services/notificationService");
 const { expireStaleAppointments } = require("../services/appointmentExpiry");
 const {
   getDayRange,
+  parseAppointmentDate,
+  isAppointmentInPast,
   NO_CHECK_IN_GRACE_MS,
   isCheckInOpen,
   isNoCheckInDeadlineReached,
@@ -123,11 +125,17 @@ router.post("/", protect, async (req, res) => {
       });
     }
 
-    const appointmentDateObj = new Date(appointmentDate);
+    const appointmentDateObj = parseAppointmentDate(appointmentDate);
 
-    if (Number.isNaN(appointmentDateObj.getTime())) {
+    if (!appointmentDateObj) {
       return res.status(400).json({
         message: "Invalid appointment date",
+      });
+    }
+
+    if (isAppointmentInPast(appointmentDateObj)) {
+      return res.status(400).json({
+        message: "Appointment date and time must be in the future",
       });
     }
 
@@ -167,6 +175,12 @@ router.post("/", protect, async (req, res) => {
     })
       .populate("hospital", "name address city phone")
       .populate("doctor", "name specialization consultationDuration");
+
+    if (isAppointmentInPast(appointmentDateObj)) {
+      return res.status(400).json({
+        message: "Appointment date and time must be in the future",
+      });
+    }
 
     if (existingBooking) {
       return res.status(200).json(existingBooking);

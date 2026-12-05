@@ -6,6 +6,8 @@ const {
   CHECK_IN_GRACE_MINUTES,
   NO_CHECK_IN_GRACE_MS,
   getDayRange,
+  parseAppointmentDate,
+  isAppointmentInPast,
   isCheckInOpen,
   isNoCheckInDeadlineReached,
   getExpiryCutoff,
@@ -19,6 +21,46 @@ const {
 
 const MIN = 60 * 1000;
 const SECOND = 1000;
+
+test("strict appointment date parsing rejects impossible calendar dates", () => {
+  for (const value of [
+    "2026-02-30T12:00",
+    "2025-02-29T12:00",
+    "2026-04-31T12:00",
+    "2026-13-01T12:00",
+    "2026-00-10T12:00",
+    "2026-12-00T12:00",
+  ]) {
+    assert.equal(parseAppointmentDate(value), null, value);
+  }
+
+  assert.ok(parseAppointmentDate("2024-02-29T12:00"));
+});
+
+test("strict appointment date parsing rejects invalid time values", () => {
+  for (const value of [
+    "2026-12-05T24:00",
+    "2026-12-05T12:60",
+    "2026-12-05T12:30:60",
+    "2026-12-05T12:30+24:00",
+    "2026-12-05T12:30+01:60",
+  ]) {
+    assert.equal(parseAppointmentDate(value), null, value);
+  }
+
+  assert.ok(parseAppointmentDate("2026-12-05T12:30"));
+  assert.ok(parseAppointmentDate("2026-12-05T12:30:45.123Z"));
+});
+
+test("appointment booking rejects past instants but allows the current instant and future instants", () => {
+  const now = new Date(2026, 11, 5, 12, 0).getTime();
+  assert.equal(isAppointmentInPast(new Date(2026, 11, 4, 17, 0), now), true);
+  assert.equal(isAppointmentInPast(new Date(2026, 11, 5, 10, 0), now), true);
+  assert.equal(isAppointmentInPast(new Date(2026, 11, 5, 17, 0), now), false);
+  assert.equal(isAppointmentInPast(new Date(2026, 11, 6, 10, 0), now), false);
+  assert.equal(isAppointmentInPast(new Date(now), now), false);
+  assert.equal(isAppointmentInPast("invalid", now), true);
+});
 
 // Run `fn` with the process timezone set to `zone`, then restore it.
 const withTimeZone = (zone, fn) => {
