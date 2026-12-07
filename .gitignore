@@ -55,3 +55,7 @@ local-test-data/
 
 # Local assistant configuration
 .kilo/
+
+# Allow safe templates while continuing to ignore real environment files.
+!backend/.env.example
+!ai-service/.env.example
